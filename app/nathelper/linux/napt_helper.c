@@ -14,7 +14,8 @@
 
 
 #ifdef KVER32
-#include <linux/kconfig.h>  
+#include <linux/kconfig.h>
+#include <linux/version.h>
 #include <generated/autoconf.h>
 #else
 #include <linux/autoconf.h>
@@ -55,6 +56,13 @@ void
 napt_ct_aging_disable(uint32_t ct_addr)
 {
 	struct nf_conn *ct = NULL;
+
+#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+	struct nf_conn_help *help;
+	struct nf_conntrack_expect *exp;
+	struct hlist_node *next;
+#endif
+
 	if(nf_athrs17_hnat_sync_counter_en || !napt_aging_ctrl_en)
 		return;
 
@@ -64,17 +72,33 @@ napt_ct_aging_disable(uint32_t ct_addr)
     }
 
 	ct = (struct nf_conn *)ct_addr;
+#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+	help = nfct_help(ct);
 
+	hlist_for_each_entry_safe(exp, next, &help->expectations, lnode) {
+	    if (timer_pending(&exp->timeout))
+	    {
+	        del_timer(&exp->timeout);
+	    }
+	}
+#else
     if (timer_pending(&ct->timeout))
     {
         del_timer(&ct->timeout);
     }
+#endif
 }
 
 int
 napt_ct_aging_is_enable(uint32_t ct_addr)
 {
 	struct nf_conn *ct = NULL;
+#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+	struct nf_conn_help *help;
+	struct nf_conntrack_expect *exp;
+	struct hlist_node *next;
+#endif
+
     if(!ct_addr)
     {
         return 0;
@@ -84,8 +108,17 @@ napt_ct_aging_is_enable(uint32_t ct_addr)
 		return 0;
 
 	ct = (struct nf_conn *)ct_addr;
+#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+	help = nfct_help(ct);
 
+	hlist_for_each_entry_safe(exp, next, &help->expectations, lnode) {
+	    return timer_pending(&exp->timeout);
+	}
+
+    return 0;
+#else
     return timer_pending(&(((struct nf_conn *)ct)->timeout));
+#endif
 }
 
 void
@@ -94,6 +127,13 @@ napt_ct_aging_enable(uint32_t ct_addr)
 	struct nf_conn *ct = NULL;
 	uint16_t l3num = 0;
 	uint8_t protonum = 0;
+#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+	struct nf_conn_help *help;
+	struct nf_conntrack_expect *exp;
+	struct hlist_node *next;
+	unsigned long		expires;
+#endif
+
 	if(nf_athrs17_hnat_sync_counter_en || !napt_aging_ctrl_en)
 		return;
 
@@ -111,6 +151,22 @@ napt_ct_aging_enable(uint32_t ct_addr)
 	l3num = ct->tuplehash[IP_CT_DIR_ORIGINAL].tuple.src.l3num;
 	protonum = ct->tuplehash[IP_CT_DIR_ORIGINAL].tuple.dst.protonum;
 
+#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+	expires = jiffies+10*HZ;
+
+    if ((l3num == AF_INET) && (protonum == IPPROTO_TCP))
+    {
+        if (ct->proto.tcp.state == TCP_CONNTRACK_ESTABLISHED)
+        {
+            expires = jiffies+(5*24*60*60*HZ);
+        }
+    }
+
+	help = nfct_help(ct);
+	hlist_for_each_entry_safe(exp, next, &help->expectations, lnode) {
+		exp->timeout.expires = expires;
+	}
+#else
     ct->timeout.expires = jiffies+10*HZ;
 
     if ((l3num == AF_INET) && (protonum == IPPROTO_TCP))
@@ -120,6 +176,7 @@ napt_ct_aging_enable(uint32_t ct_addr)
             ct->timeout.expires = jiffies+(5*24*60*60*HZ);
         }
     }
+#endif
 
     HNAT_PRINTK("<aging> ct:[%x] add timeout again\n",  ct_addr);
     add_timer(&ct->timeout);
@@ -338,7 +395,9 @@ napt_ct_list_unlock(void)
 uint32_t
 napt_ct_list_iterate(uint32_t *hash, uint32_t *iterate)
 {
-    struct net *net = &init_net;
+#if (LINUX_VERSION_CODE != KERNEL_VERSION(4, 9, 65))
+	struct net *net = &init_net;
+#endif
     struct nf_conntrack_tuple_hash *h = NULL;
     struct nf_conn *ct = NULL;
     struct hlist_nulls_node *pos = (struct hlist_nulls_node *) (*iterate);
@@ -348,7 +407,11 @@ napt_ct_list_iterate(uint32_t *hash, uint32_t *iterate)
         if(pos == 0)
         {
             /*get head for list*/
+#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+            pos = rcu_dereference((&nf_conntrack_hash[*hash])->first);
+#else
             pos = rcu_dereference((&net->ct.hash[*hash])->first);
+#endif
         }
 
         hlist_nulls_for_each_entry_from(h, pos, hnnode)

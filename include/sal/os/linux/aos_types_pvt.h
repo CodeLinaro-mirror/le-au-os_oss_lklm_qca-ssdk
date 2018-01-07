@@ -62,7 +62,10 @@ typedef   s64             __a_int64_t;
 
 #define aos_printk        printk
 
+#ifndef BOARD_MDM_LE
 #define AUTO_UPDATE_PPPOE_INFO 1
+#endif
+
 #if 0
 #undef AUTO_UPDATE_PPPOE_INFO
 #endif

@@ -400,7 +400,22 @@ ifeq (KSLIB, $(MODULE_TYPE))
               -I$(SYS_PATH)/source/arch/arm64/include/asm/mach \
 	      -include $(KCONF_FILE)
 	    else ifeq ($(ARCH), arm)
-	    MODULE_INC += -I$(SYS_PATH) \
+	     ifeq ($(BOARD_NAME), BOARD_MDM_LE)
+	    	KCONF_FILE = $(KERNEL_SRC)/include/linux/kconfig.h
+            	MODULE_INC += -I$(SYS_PATH) \
+              -I$(TOOL_PATH)/../../lib/arm-oe-linux-gnueabi/gcc/arm-oe-linux-gnueabi/6.3.0/include  \
+              -I$(SYS_PATH)/include \
+              -I$(SYS_PATH)/source/include \
+              -I$(SYS_PATH)/source/arch/arm/include \
+              -I$(SYS_PATH)/arch/arm/include \
+              -I$(SYS_PATH)/source/arch/arm/include/asm \
+              -I$(SYS_PATH)/arch/arm/include/generated \
+	      -I$(SYS_PATH)/usr/include \
+	      -include $(KCONF_FILE)
+              CPU_CFLAG += -fno-pic
+	    else
+
+	    	MODULE_INC += -I$(SYS_PATH) \
               -I$(TOOL_PATH)/../lib/gcc/$(TARGET_NAME)/$(GCC_VERSION)/include/ \
               -I$(TOOL_PATH)/../../lib/armv7a-vfp-neon-rdk-linux-gnueabi/gcc/arm-rdk-linux-gnueabi/4.8.4/include/ \
               -I$(SYS_PATH)/include \
@@ -416,6 +431,7 @@ ifeq (KSLIB, $(MODULE_TYPE))
               -I$(SYS_PATH)/arch/arm/include/uapi \
               -I$(SYS_PATH)/source/arch/arm/include/asm/mach \
 	          -include $(SYS_PATH)/include/linux/kconfig.h
+	     endif
 	    endif
   endif
 

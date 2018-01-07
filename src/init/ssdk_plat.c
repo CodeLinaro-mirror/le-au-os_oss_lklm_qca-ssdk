@@ -105,6 +105,14 @@ void __iomem *hppe_uniphy_addr = NULL;
 
 struct mutex switch_mdio_lock;
 
+//#define BOARD_MDM_LE
+
+#ifdef BOARD_MDM_LE
+#define MDM_LE_MDIO_BUS_NAME		       "dwc_phy"
+#define MDM_LE_MDIO_BUS_ID			0x1
+#define MDM_LE_MDIO_PHY_ID			0x7
+#endif
+
 #ifdef BOARD_IPQ806X
 #define IPQ806X_MDIO_BUS_NAME			"mdio-gpio"
 #endif
@@ -507,7 +515,29 @@ qca_uniphy_reg_write(a_uint32_t dev_id, a_uint32_t uniphy_index,
 
 static int miibus_get(a_uint32_t dev_id)
 {
-#if defined(CONFIG_OF) && (LINUX_VERSION_CODE >= KERNEL_VERSION(3,14,0))
+#ifdef BOARD_MDM_LE
+	struct phy_device *phydev;
+	struct device *miidev;
+	char busid[MII_BUS_ID_SIZE];
+	char phy_id_fmt[MII_BUS_ID_SIZE + 3];
+
+	snprintf(busid, MII_BUS_ID_SIZE, "%s-%x", MDM_LE_MDIO_BUS_NAME, MDM_LE_MDIO_BUS_ID);
+	snprintf(phy_id_fmt, MII_BUS_ID_SIZE + 3, "%s:%02x", busid, MDM_LE_MDIO_PHY_ID);
+
+	miidev = bus_find_device_by_name(&mdio_bus_type, NULL, phy_id_fmt);
+	if (miidev) {
+		printk("mii bus is ready on MDM\n");
+	} else {
+		printk("cannot get mii bus on MDM\n");
+		return 1;
+	}
+
+	phydev	= to_phy_device(miidev);
+	miibus = phydev->mdio.bus;
+
+	printk("[mdio bus read] phy:%d reg:1=0x%04x\n", MDM_LE_MDIO_PHY_ID, mdiobus_read(miibus, MDM_LE_MDIO_PHY_ID, 1));
+
+#elif defined(CONFIG_OF) && (LINUX_VERSION_CODE >= KERNEL_VERSION(3,14,0))
 	#ifndef BOARD_AR71XX
 	struct device_node *mdio_node = NULL;
 	struct device_node *switch_node = NULL;
