@@ -110,7 +110,7 @@ struct mutex switch_mdio_lock;
 #ifdef BOARD_MDM_LE
 #define MDM_LE_MDIO_BUS_NAME		       "dwc_phy"
 #define MDM_LE_MDIO_BUS_ID			0x1
-#define MDM_LE_MDIO_PHY_ID			0x7
+#define MDM_LE_MDIO_PHY_ID			0x0
 #endif
 
 #ifdef BOARD_IPQ806X
