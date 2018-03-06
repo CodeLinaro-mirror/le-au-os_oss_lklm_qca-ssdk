@@ -35,7 +35,7 @@
 #include "nat_helper_dt.h"
 #include "nat_helper_hsl.h"
 
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 #include <net/netfilter/nf_conntrack_helper.h>
 #endif
 
@@ -702,7 +702,7 @@ napt_ct_counter_sync(a_uint32_t hw_index)
 	a_uint64_t delta_jiffies = 0, now_jiffies;
 	a_uint32_t ct_addr = napt_ct_addr[hw_index];
 	struct napt_ct *napt_ct;
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 	struct nf_conn_help *help;
 	struct nf_conntrack_expect *exp;
 	struct hlist_node *next;
@@ -721,7 +721,7 @@ napt_ct_counter_sync(a_uint32_t hw_index)
 	}
 	
 	if (!test_bit(IPS_FIXED_TIMEOUT_BIT, &ct->status)) {
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 		help = nfct_help(ct);
 		hlist_for_each_entry_safe(exp, next, &help->expectations, lnode) {
 		    exp->timeout.expires += delta_jiffies;
@@ -763,7 +763,7 @@ napt_ct_timer_update(a_uint32_t hw_index)
 	a_uint64_t delta_jiffies = 0, now_jiffies;
 	a_uint32_t ct_addr = napt_ct_addr[hw_index];
 	struct napt_ct *napt_ct;
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 	struct nf_conn_help *help;
 	struct nf_conntrack_expect *exp;
 	struct hlist_node *next;
@@ -782,7 +782,7 @@ napt_ct_timer_update(a_uint32_t hw_index)
 	}
 
 	if (!test_bit(IPS_FIXED_TIMEOUT_BIT, &ct->status)) {
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 		help = nfct_help(ct);
 		hlist_for_each_entry_safe(exp, next, &help->expectations, lnode) {
 		    exp->timeout.expires += delta_jiffies;

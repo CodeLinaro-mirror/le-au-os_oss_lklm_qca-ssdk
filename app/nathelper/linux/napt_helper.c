@@ -57,7 +57,7 @@ napt_ct_aging_disable(uint32_t ct_addr)
 {
 	struct nf_conn *ct = NULL;
 
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 	struct nf_conn_help *help;
 	struct nf_conntrack_expect *exp;
 	struct hlist_node *next;
@@ -72,7 +72,7 @@ napt_ct_aging_disable(uint32_t ct_addr)
     }
 
 	ct = (struct nf_conn *)ct_addr;
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 	help = nfct_help(ct);
 
 	hlist_for_each_entry_safe(exp, next, &help->expectations, lnode) {
@@ -93,7 +93,7 @@ int
 napt_ct_aging_is_enable(uint32_t ct_addr)
 {
 	struct nf_conn *ct = NULL;
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 	struct nf_conn_help *help;
 	struct nf_conntrack_expect *exp;
 	struct hlist_node *next;
@@ -108,7 +108,7 @@ napt_ct_aging_is_enable(uint32_t ct_addr)
 		return 0;
 
 	ct = (struct nf_conn *)ct_addr;
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 	help = nfct_help(ct);
 
 	hlist_for_each_entry_safe(exp, next, &help->expectations, lnode) {
@@ -127,7 +127,7 @@ napt_ct_aging_enable(uint32_t ct_addr)
 	struct nf_conn *ct = NULL;
 	uint16_t l3num = 0;
 	uint8_t protonum = 0;
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 	struct nf_conn_help *help;
 	struct nf_conntrack_expect *exp;
 	struct hlist_node *next;
@@ -151,7 +151,7 @@ napt_ct_aging_enable(uint32_t ct_addr)
 	l3num = ct->tuplehash[IP_CT_DIR_ORIGINAL].tuple.src.l3num;
 	protonum = ct->tuplehash[IP_CT_DIR_ORIGINAL].tuple.dst.protonum;
 
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
 	expires = jiffies+10*HZ;
 
     if ((l3num == AF_INET) && (protonum == IPPROTO_TCP))
@@ -395,7 +395,7 @@ napt_ct_list_unlock(void)
 uint32_t
 napt_ct_list_iterate(uint32_t *hash, uint32_t *iterate)
 {
-#if (LINUX_VERSION_CODE != KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 9, 65))
 	struct net *net = &init_net;
 #endif
     struct nf_conntrack_tuple_hash *h = NULL;
@@ -407,7 +407,7 @@ napt_ct_list_iterate(uint32_t *hash, uint32_t *iterate)
         if(pos == 0)
         {
             /*get head for list*/
-#if (LINUX_VERSION_CODE == KERNEL_VERSION(4, 9, 65))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 9, 65))
             pos = rcu_dereference((&nf_conntrack_hash[*hash])->first);
 #else
             pos = rcu_dereference((&net->ct.hash[*hash])->first);
