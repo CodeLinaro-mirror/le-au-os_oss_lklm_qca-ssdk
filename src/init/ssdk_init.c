@@ -678,7 +678,7 @@ int qca_ar8327_hw_init(struct qca_phy_priv *priv)
 	qca_switch_set_mac_force(priv);
 
 	/* Configure switch register from DT information */
-	paddr = of_get_property(np, "qca,ar8327-initvals", &len);
+	paddr = of_get_property(np, "qcom,ar8327-initvals", &len);
 	if (paddr) {
 		if (len < (2 * sizeof(*paddr))) {
 			SSDK_ERROR("len:%d < 2 * sizeof(*paddr):%d\n", len, 2 * sizeof(*paddr));
@@ -1264,7 +1264,7 @@ static int config_gpio(a_uint32_t  gpio_num)
 static int qca_link_polling_select(struct qca_phy_priv *priv)
 {
 	struct device_node *np = NULL;
-	const __be32 *link_polling_required, *link_intr_gpio;
+	const __be32 *link_intr_gpio;
 	a_int32_t len;
 
 	if (priv->ess_switch_flag == A_TRUE)
@@ -1284,19 +1284,21 @@ static int qca_link_polling_select(struct qca_phy_priv *priv)
 		return -1;
 	}
 
-	link_polling_required = of_get_property(np, "link-polling-required", &len);
-	if (!link_polling_required )
+	if(of_property_read_bool(np,"qcom,link-polling-required"))
 	{
-		SSDK_INFO("link-polling-required node does not exist\n");
+		priv->link_polling_required = 1;
+	
+	} else {
+		SSDK_INFO("qcom,link-polling-required node does not exist\n");
 		return -1;
 	}
-	priv->link_polling_required  = be32_to_cpup(link_polling_required);
+
 	if(!priv->link_polling_required)
 	{
-		link_intr_gpio = of_get_property(np, "link-intr-gpio", &len);
+		link_intr_gpio = of_get_property(np, "qcom,link-intr-gpio", &len);
 		if (!link_intr_gpio )
 		{
-			SSDK_ERROR("cannot find link-intr-gpio node\n");
+			SSDK_ERROR("cannot find qcom,link-intr-gpio node\n");
 			return -1;
 		}
 		if(config_gpio(be32_to_cpup(link_intr_gpio)))
@@ -2641,9 +2643,9 @@ static void ssdk_dt_parse_port_bmp(a_uint32_t dev_id,
 {
 	a_uint32_t portbmp = 0;
 
-	if (of_property_read_u32(switch_node, "switch_cpu_bmp", &cfg->port_cfg.cpu_bmp)
-		|| of_property_read_u32(switch_node, "switch_lan_bmp", &cfg->port_cfg.lan_bmp)
-		|| of_property_read_u32(switch_node, "switch_wan_bmp", &cfg->port_cfg.wan_bmp)) {
+	if (of_property_read_u32(switch_node, "qcom,switch-cpu-bmp", &cfg->port_cfg.cpu_bmp)
+		|| of_property_read_u32(switch_node, "qcom,switch-lan-bmp", &cfg->port_cfg.lan_bmp)
+		|| of_property_read_u32(switch_node, "qcom,switch-wan-bmp", &cfg->port_cfg.wan_bmp)) {
 		SSDK_ERROR("port_bmp doesn't exist!\n");
 		return;
 	}
@@ -2721,8 +2723,8 @@ static sw_error_t ssdk_dt_parse_access_mode(struct device_node *switch_node,
 	const __be32 *reg_cfg;
 	a_uint32_t len = 0;
 
-	if (of_property_read_string(switch_node, "switch_access_mode", (const char **)&ssdk_dt_priv->reg_access_mode)) {
-		SSDK_ERROR("%s: error reading device node properties for switch_access_mode\n", switch_node->name);
+	if (of_property_read_string(switch_node, "qcom,switch-access-mode", (const char **)&ssdk_dt_priv->reg_access_mode)) {
+		SSDK_ERROR("%s: error reading device node properties for qcom,switch-access-mode\n", switch_node->name);
 		return SW_BAD_PARAM;
 	}
 
