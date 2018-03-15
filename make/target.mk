@@ -15,7 +15,7 @@ $(OBJ_LIST): %.o : %.c %.d
 $(DEP_LIST) : %.d : %.c
 	$(CC) $(CFLAGS) $(LOCAL_CFLAGS) -MM $< > $(DST_DIR)/$@.tmp
 	sed 's,\($*\)\.o[ :]*,\1.o $@ : ,g' < $(DST_DIR)/$@.tmp > $(DST_DIR)/$@
-	$(RM) -f $(DST_DIR)/$@.tmp;
+	#$(RM) -f $(DST_DIR)/$@.tmp;
 
 build_dir: $(DST_DIR)
 
