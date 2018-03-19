@@ -401,9 +401,10 @@ ifeq (KSLIB, $(MODULE_TYPE))
 	      -include $(KCONF_FILE)
 	    else ifeq ($(ARCH), arm)
 	     ifeq ($(BOARD_NAME), BOARD_MDM_LE)
+	        GCC_VERSION=$(shell ${CC} -v 2>&1 | tail -n1 | awk '{print $$3}')
 	    	KCONF_FILE = $(KERNEL_SRC)/include/linux/kconfig.h
             	MODULE_INC += -I$(SYS_PATH) \
-              -I$(TOOL_PATH)/../../lib/arm-oe-linux-gnueabi/gcc/arm-oe-linux-gnueabi/6.3.0/include  \
+              -I$(TOOL_PATH)/../../lib/arm-oe-linux-gnueabi/gcc/arm-oe-linux-gnueabi/$(GCC_VERSION)/include  \
               -I$(SYS_PATH)/include \
               -I$(SYS_PATH)/source/include \
               -I$(SYS_PATH)/source/arch/arm/include \
