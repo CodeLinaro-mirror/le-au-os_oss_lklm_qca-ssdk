@@ -535,6 +535,11 @@ static int miibus_get(a_uint32_t dev_id)
 	phydev	= to_phy_device(miidev);
 	miibus = phydev->mdio.bus;
 
+	if (!try_module_get(miibus->owner)) {
+		printk("cannot get mii bus module reference\n");
+		return 1;
+	}
+
 	printk("[mdio bus read] phy:%d reg:1=0x%04x\n", MDM_LE_MDIO_PHY_ID, mdiobus_read(miibus, MDM_LE_MDIO_PHY_ID, 1));
 
 #elif defined(CONFIG_OF) && (LINUX_VERSION_CODE >= KERNEL_VERSION(3,14,0))
@@ -1207,5 +1212,9 @@ ssdk_plat_exit(a_uint32_t dev_id)
 					ssdk_dt_global.ssdk_dt_switch_nodes[dev_id]->psgmiireg_size);
 	}
 
+#ifdef BOARD_MDM_LE
+	if(miibus)
+		module_put(miibus->owner);
+#endif
 }
 
