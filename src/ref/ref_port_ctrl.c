@@ -444,9 +444,9 @@ int qca_qm_err_recovery(struct qca_phy_priv *priv)
 	qca_ar8327_phy_linkdown(priv->device_id);
 
 	qca_ar8327_hw_init(priv);
-
+#ifndef BOARD_MDM_LE
 	qca_ar8327_vlan_recovery(priv);
-
+#endif
 	/*To add customerized recovery codes*/
 
 	return 1;
