@@ -138,7 +138,11 @@ extern void qca_ar8327_sw_mib_task(struct qca_phy_priv *priv);
 
 //#define PSGMII_DEBUG
 
+#ifdef BOARD_MDM_LE
+#define QCA_QM_WORK_DELAY	500
+#else
 #define QCA_QM_WORK_DELAY	100
+#endif
 #define QCA_QM_ITEM_NUMBER 41
 #define QCA_RGMII_WORK_DELAY	1000
 #define QCA_MAC_SW_SYNC_WORK_DELAY	1000
