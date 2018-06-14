@@ -22,7 +22,7 @@ extern "C" {
 #endif                          /* __cplusplus */
 int qca_mac_enable_intr(struct qca_phy_priv *priv);
 int qca_intr_init(struct qca_phy_priv *priv);
-
+int qca_intr_cleanup(struct qca_phy_priv *priv);
 #ifdef __cplusplus
 }
 #endif                          /* __cplusplus */

@@ -207,3 +207,16 @@ qca_intr_workqueue_task(struct work_struct *work)
 	return 0;
 }
 
+ int qca_intr_cleanup(struct qca_phy_priv *priv)
+{
+	SSDK_DEBUG("start to  cleanup the interrupt!\n");
+
+	qca_phy_disable_intr(priv);
+	qca_mac_disable_intr(priv);
+	synchronize_irq(priv->link_interrupt_no);
+	free_irq(priv->link_interrupt_no, priv);
+	cancel_work_sync(&priv->intr_workqueue);
+
+	return 0;
+}
+

@@ -1244,6 +1244,7 @@ qm_err_check_work_task_polling(struct work_struct *work)
 	#endif
 }
 
+#ifndef BOARD_MDM_LE
 static int config_gpio(a_uint32_t  gpio_num)
 {
 	int  error;
@@ -1265,6 +1266,8 @@ static int config_gpio(a_uint32_t  gpio_num)
 
 	return 0;
 }
+#endif
+
 static int qca_link_polling_select(struct qca_phy_priv *priv)
 {
 	struct device_node *np = NULL;
@@ -1294,7 +1297,6 @@ static int qca_link_polling_select(struct qca_phy_priv *priv)
 	
 	} else {
 		SSDK_INFO("qcom,link-polling-required node does not exist\n");
-		return -1;
 	}
 
 	if(!priv->link_polling_required)
@@ -1305,8 +1307,10 @@ static int qca_link_polling_select(struct qca_phy_priv *priv)
 			SSDK_ERROR("cannot find qcom,link-intr-gpio node\n");
 			return -1;
 		}
+#ifndef BOARD_MDM_LE
 		if(config_gpio(be32_to_cpup(link_intr_gpio)))
 			return -1;
+#endif
 		priv->link_interrupt_no = gpio_to_irq (be32_to_cpup(link_intr_gpio));
 		SSDK_INFO("the interrupt number is:%x\n",priv->link_interrupt_no);
 	}
@@ -1347,7 +1351,14 @@ qm_err_check_work_stop(struct qca_phy_priv *priv)
 		priv->version != QCA_VER_AR8327 &&
 		priv->version != QCA_VER_DESS) return;
 
+#ifdef BOARD_MDM_LE
+	if(priv->link_polling_required)
 		cancel_delayed_work_sync(&priv->qm_dwork_polling);
+	else
+		qca_intr_cleanup(priv);
+#else
+	cancel_delayed_work_sync(&priv->qm_dwork_polling);
+#endif
 
 }
 #ifdef DESS
