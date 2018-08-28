@@ -1673,7 +1673,11 @@ static int ssdk_switch_register(a_uint32_t dev_id)
 	else
 	{
 		SSDK_INFO("interrupt is selected\n");
+#ifdef BOARD_MDM_LE
+		priv->interrupt_flag = IRQF_TRIGGER_LOW|IRQF_SHARED;
+#else
 		priv->interrupt_flag = IRQF_TRIGGER_MASK;
+#endif
 		ret = qca_intr_init(priv);
 		if(ret)
 		{
