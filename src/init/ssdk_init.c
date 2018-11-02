@@ -473,7 +473,7 @@ qca_switch_init(a_uint32_t dev_id)
 			#endif
 			#ifdef IN_PORTCONTROL
 			fal_port_flowctrl_forcemode_set(dev_id, i, A_TRUE);
-			fal_port_flowctrl_set(dev_id, i, A_FALSE);
+			fal_port_flowctrl_set(dev_id, i, A_TRUE);
 
 			if (i != 0 && i != 6) {
 				fal_port_flowctrl_set(dev_id, i, A_TRUE);
