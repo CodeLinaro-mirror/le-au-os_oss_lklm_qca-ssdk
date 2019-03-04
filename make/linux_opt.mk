@@ -411,8 +411,14 @@ ifeq (KSLIB, $(MODULE_TYPE))
               -I$(SYS_PATH)/arch/arm/include \
               -I$(SYS_PATH)/source/arch/arm/include/asm \
               -I$(SYS_PATH)/arch/arm/include/generated \
-	      -I$(SYS_PATH)/usr/include \
-	      -include $(KCONF_FILE)
+              -I$(KERNEL_SRC)/include \
+              -I$(KERNEL_SRC)/include/uapi \
+              -I$(KERNEL_SRC)/arch/arm/include \
+              -I$(KERNEL_SRC)/arch/arm/include/uapi \
+              -I$(KERNEL_SRC)/arch/arm64/include/uapi \
+              -I$(SYS_PATH)/arch/arm/include/generated/uapi \
+              -I$(SYS_PATH)/include/generated/uapi \
+              -include $(KCONF_FILE)
               CPU_CFLAG += -fno-pic
 	    else
 
