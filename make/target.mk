@@ -6,7 +6,7 @@ include $(PRJ_PATH)/make/tools.mk
 obj: $(OBJ_LIST)
 	$(OBJ_LOOP)
 
-dep: build_dir $(DEP_LIST)
+dep: build_dir
 	$(DEP_LOOP)
 
 $(OBJ_LIST): %.o : %.c
