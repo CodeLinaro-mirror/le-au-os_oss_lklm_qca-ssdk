@@ -650,6 +650,54 @@ void qca_ar8327_sw_soft_reset(struct qca_phy_priv *priv)
 	return;
 }
 
+#ifdef BOARD_MDM_LE
+void qca_ar8327_rgmii0_pwr_src_sel_by_dts(struct qca_phy_priv *priv)
+{
+	struct device_node *emac_node = NULL;
+	struct device_node *vreg_rgmii_io_pads = NULL;
+	const __be32 *reg_rgmii_io_pads_voltage;
+	a_uint32_t reg_rgmii_io_pads_voltage_val;
+	a_int32_t len;
+	a_uint32_t value = 0;
+
+	emac_node = of_find_node_by_name(NULL, "qcom,emac");
+	if (!emac_node) {
+		SSDK_INFO("emac_node DT doesn't exist!\n");
+		return;
+	}
+
+	vreg_rgmii_io_pads = of_parse_phandle(emac_node, "vreg_rgmii_io_pads-supply", 0);
+	if (!vreg_rgmii_io_pads) {
+		SSDK_INFO("vreg_rgmii_io_pads-supply DT doesn't exist!\n");
+		return;
+	}
+
+	reg_rgmii_io_pads_voltage = of_get_property(vreg_rgmii_io_pads,
+		       				"regulator-min-microvolt", &len);
+	if (!reg_rgmii_io_pads_voltage) {
+		SSDK_INFO("regulator-min-microvolt DT doesn't exist!\n");
+		return;
+	}
+
+	reg_rgmii_io_pads_voltage_val = be32_to_cpup(reg_rgmii_io_pads_voltage);
+	SSDK_INFO("IOMACRO pads voltage DT: %u uV\n", reg_rgmii_io_pads_voltage_val);
+
+	value = priv->mii_read(priv->device_id, AR8327_REG_PAD_MAC_PWR_SEL);
+
+	if (reg_rgmii_io_pads_voltage_val == 1800000) {
+		SSDK_INFO("select 1.8v for rgmii0 power source\n");
+		value |= AR8327_PAD_MAC_PWR_RGMII0_1_8V;
+	} else {
+		SSDK_INFO("select 1.5v for rgmii0 power source\n");
+		value &= ~AR8327_PAD_MAC_PWR_RGMII0_1_8V;
+	}
+
+	priv->mii_write(priv->device_id, AR8327_REG_PAD_MAC_PWR_SEL, value);
+
+	return;
+}
+#endif
+
 #if defined(CONFIG_OF) && (LINUX_VERSION_CODE >= KERNEL_VERSION(3,14,0))
 int qca_ar8327_hw_init(struct qca_phy_priv *priv)
 {
@@ -697,6 +745,10 @@ int qca_ar8327_hw_init(struct qca_phy_priv *priv)
 			priv->mii_write(priv->device_id, reg, value);
 		}
 	}
+
+#ifdef BOARD_MDM_LE
+	qca_ar8327_rgmii0_pwr_src_sel_by_dts(priv);
+#endif
 
 	value = priv->mii_read(priv->device_id, AR8327_REG_MODULE_EN);
 	value &= ~AR8327_REG_MODULE_EN_QM_ERR;
