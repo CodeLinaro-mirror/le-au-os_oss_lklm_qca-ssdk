@@ -190,6 +190,36 @@ a_uint32_t ssdk_dt_global_set_mac_mode(a_uint32_t dev_id, a_uint32_t index, a_ui
 	return 0;
 }
 
+a_uint32_t ssdk_lan_bmp_get(a_uint32_t dev_id)
+{
+	ssdk_dt_cfg* cfg = ssdk_dt_global.ssdk_dt_switch_nodes[dev_id];
+
+	return cfg->port_cfg.lan_bmp;
+}
+
+a_uint32_t ssdk_wan_bmp_get(a_uint32_t dev_id)
+{
+	ssdk_dt_cfg* cfg = ssdk_dt_global.ssdk_dt_switch_nodes[dev_id];
+
+	return cfg->port_cfg.wan_bmp;
+}
+
+sw_error_t ssdk_lan_bmp_set(a_uint32_t dev_id, a_uint32_t lan_bmp)
+{
+	ssdk_dt_cfg* cfg = ssdk_dt_global.ssdk_dt_switch_nodes[dev_id];
+	cfg->port_cfg.lan_bmp = lan_bmp;
+
+	return SW_OK;
+}
+
+sw_error_t ssdk_wan_bmp_set(a_uint32_t dev_id, a_uint32_t wan_bmp)
+{
+	ssdk_dt_cfg* cfg = ssdk_dt_global.ssdk_dt_switch_nodes[dev_id];
+	cfg->port_cfg.wan_bmp = wan_bmp;
+
+	return SW_OK;
+}
+
 a_uint32_t hppe_port_type[6] = {0,0,0,0,0,0}; // this variable should be init by ssdk_init
 
 a_uint32_t
@@ -347,7 +377,7 @@ static void qca_port_isolate(a_uint32_t dev_id)
 
 }
 
-static void ssdk_portvlan_init(a_uint32_t dev_id)
+void ssdk_portvlan_init(a_uint32_t dev_id)
 {
 	ssdk_dt_cfg *dt_cfg;
 	a_uint32_t port = 0;
@@ -3494,6 +3524,50 @@ static int ssdk_dess_mac_mode_init(a_uint32_t dev_id, a_uint32_t mac_mode)
 	return 0;
 }
 
+#ifdef IN_TRUNK
+#define MULTIPLE_WAN_PORT_CNT 2
+#define TRUNK_ID_OF_MULTIPLE_WAN_PORTS 0
+
+static a_bool_t
+ssdk_dess_multiple_wan_port_check(a_uint32_t dev_id,
+	a_uint32_t wan_bitmap)
+{
+	a_uint32_t port_id = SSDK_PHYSICAL_PORT0, wan_ports_cnt = 0;
+
+	for(port_id = SSDK_PHYSICAL_PORT0; port_id < SSDK_MAX_PORT_NUM;
+		port_id++)
+	{
+		if(BIT(port_id) & wan_bitmap)
+		{
+			wan_ports_cnt++;
+		}
+	}
+	if(wan_ports_cnt >= MULTIPLE_WAN_PORT_CNT)
+	{
+		return A_TRUE;
+	}
+	else
+	{
+		return A_FALSE;
+	}
+}
+
+sw_error_t
+ssdk_dess_trunk_init(a_uint32_t dev_id, a_uint32_t wan_bitmap)
+{
+	sw_error_t rv = SW_OK;
+
+	if(ssdk_dess_multiple_wan_port_check(dev_id, wan_bitmap))
+	{
+		rv = fal_trunk_group_set(dev_id, TRUNK_ID_OF_MULTIPLE_WAN_PORTS,
+			A_TRUE, wan_bitmap);
+		SW_RTN_ON_ERROR(rv);
+	}
+
+	return rv;
+}
+#endif
+
 static sw_error_t
 qca_dess_hw_init(ssdk_init_cfg *cfg, a_uint32_t dev_id)
 {
@@ -3549,6 +3623,9 @@ qca_dess_hw_init(ssdk_init_cfg *cfg, a_uint32_t dev_id)
 
 	/*add BGA Board led contorl*/
 	ssdk_dess_led_init(cfg);
+#ifdef IN_TRUNK
+	SW_RTN_ON_ERROR(ssdk_dess_trunk_init(dev_id, cfg->port_cfg.wan_bmp));
+#endif
 
 	return SW_OK;
 }

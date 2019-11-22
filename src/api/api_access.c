@@ -55,6 +55,7 @@
 #include "fal_api.h"
 #endif
 #include "ref_vsi.h"
+#include "ref_vlan.h"
 
 
 static sw_api_func_t sw_api_func[] = { SSDK_API };
