@@ -3816,6 +3816,7 @@ static int ssdk_inet_event(struct notifier_block *this, unsigned long event, voi
 //#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,14,0))
 static int ssdk_dev_event(struct notifier_block *this, unsigned long event, void *ptr)
 {
+#ifndef BOARD_MDM_LE
 	int rv = 0;
 	ssdk_init_cfg cfg;
 
@@ -3824,6 +3825,8 @@ static int ssdk_dev_event(struct notifier_block *this, unsigned long event, void
 #else
 	struct net_device *dev = (struct net_device *)ptr;
 #endif
+#endif
+
 	switch (event) {
 #ifdef IN_RFS
 #if defined(CONFIG_RFS_ACCEL)
@@ -3839,6 +3842,8 @@ static int ssdk_dev_event(struct notifier_block *this, unsigned long event, void
 			break;
 #endif
 #endif
+
+#ifndef BOARD_MDM_LE
 		case NETDEV_CHANGEMTU:
 			if(dev->type == ARPHRD_ETHER) {
 				rv = chip_ver_get(0, &cfg);
@@ -3851,6 +3856,7 @@ static int ssdk_dev_event(struct notifier_block *this, unsigned long event, void
 				}
 			}
 			break;
+#endif
 	}
 
 	return NOTIFY_DONE;
