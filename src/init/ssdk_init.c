@@ -4003,11 +4003,9 @@ static int ssdk_alloc_priv(void)
 #ifdef BOARD_MDM_LE
 #include <linux/notifier.h>
 #include <linux/wait.h>
-static DECLARE_WAIT_QUEUE_HEAD(port_link_wq);
 static struct mutex port_link_lock;
 static ssdk_port_status port_link_status[AR8327_NUM_PORTS] = {0};
-static a_uint8_t port_link_change = 0;
-
+extern struct kobject *ssdk_sys;
 static int ssdk_port_link_event_send(struct notifier_block *unused,
 				unsigned long event, void *ptr)
 {
@@ -4015,23 +4013,17 @@ static int ssdk_port_link_event_send(struct notifier_block *unused,
 
 	mutex_lock(&port_link_lock);
 	port_link_status[port_status->port_id] = *port_status;
-	port_link_change = 1 ;
 	mutex_unlock(&port_link_lock);
 
-	wake_up_interruptible(&port_link_wq);
-
+	if (ssdk_sys)
+		sysfs_notify(ssdk_sys, NULL, "port_link");
 	return 0;
 }
 
 void ssdk_port_link_event_receive(ssdk_port_status *ports_status[])
 {
-	if(!port_link_change) {
-		wait_event_interruptible(port_link_wq, port_link_change != 0);
-	}
-
 	mutex_lock(&port_link_lock);
 	memcpy(ports_status, port_link_status, sizeof(port_link_status));
-	port_link_change = 0;
 	mutex_unlock(&port_link_lock);
 
 	return;
