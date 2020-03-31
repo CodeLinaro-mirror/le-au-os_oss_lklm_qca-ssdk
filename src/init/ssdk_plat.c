@@ -922,6 +922,29 @@ static ssize_t ssdk_dts_dump(struct device *dev,
 	return count;
 }
 
+#ifdef BOARD_MDM_LE
+#define AR8327_NUM_EXT_PORTS 5
+void ssdk_port_link_event_receive(ssdk_port_status *ports_status);
+static ssize_t ssdk_port_link_get(struct device *dev,
+		struct device_attribute *attr,
+		char *buf)
+{
+	ssize_t count = 0;
+	a_uint32_t port;
+	ssdk_port_status ports_status[AR8327_NUM_PORTS] = {0};
+
+	ssdk_port_link_event_receive(ports_status);
+	for(port = 1; port <= AR8327_NUM_EXT_PORTS; port++) {
+		count += snprintf(buf+count, (ssize_t)PAGE_SIZE, "[%d]:%-4s ", port,
+						ports_status[port].port_link?"up":"down");
+	}
+
+	count += snprintf(buf+count, (ssize_t)PAGE_SIZE, "\n");
+
+	return count;
+}
+#endif
+
 static a_uint16_t phy_reg_val = 0;
 static ssize_t ssdk_phy_write_reg_set(struct device *dev,
 		struct device_attribute *attr,
@@ -1029,6 +1052,10 @@ static const struct device_attribute ssdk_phy_write_reg_attr =
 	__ATTR(phy_write_reg, 0660, NULL, ssdk_phy_write_reg_set);
 static const struct device_attribute ssdk_phy_read_reg_attr =
 	__ATTR(phy_read_reg, 0660, ssdk_phy_read_reg_get, ssdk_phy_read_reg_set);
+#ifdef BOARD_MDM_LE
+static const struct device_attribute ssdk_port_link_attr =
+	__ATTR(port_link, 0664, ssdk_port_link_get, NULL);
+#endif
 struct kobject *ssdk_sys = NULL;
 
 int ssdk_sysfs_init (void)
@@ -1091,7 +1118,21 @@ int ssdk_sysfs_init (void)
 		goto CLEANUP_7;
 	}
 
+#ifdef BOARD_MDM_LE
+	/* create /sys/ssdk/port_link file */
+	ret = sysfs_create_file(ssdk_sys, &ssdk_port_link_attr.attr);
+	if (ret) {
+		printk("Failed to register SSDK port link file\n");
+		goto CLEANUP_8;
+	}
+#endif
+
 	return 0;
+
+#ifdef BOARD_MDM_LE
+CLEANUP_8:
+	sysfs_remove_file(ssdk_sys, &ssdk_port_link_attr.attr);
+#endif
 
 CLEANUP_7:
 	sysfs_remove_file(ssdk_sys, &ssdk_phy_write_reg_attr.attr);
@@ -1113,6 +1154,9 @@ CLEANUP_1:
 
 void ssdk_sysfs_exit (void)
 {
+#ifdef BOARD_MDM_LE
+	sysfs_remove_file(ssdk_sys, &ssdk_port_link_attr.attr);
+#endif
 	sysfs_remove_file(ssdk_sys, &ssdk_phy_read_reg_attr.attr);
 	sysfs_remove_file(ssdk_sys, &ssdk_phy_write_reg_attr.attr);
 	sysfs_remove_file(ssdk_sys, &ssdk_dts_dump_attr.attr);

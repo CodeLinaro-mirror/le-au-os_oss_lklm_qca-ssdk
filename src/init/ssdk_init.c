@@ -4000,6 +4000,47 @@ static int ssdk_alloc_priv(void)
 	return rev;
 }
 
+#ifdef BOARD_MDM_LE
+#include <linux/notifier.h>
+#include <linux/wait.h>
+static DECLARE_WAIT_QUEUE_HEAD(port_link_wq);
+static struct mutex port_link_lock;
+static ssdk_port_status port_link_status[AR8327_NUM_PORTS] = {0};
+static a_uint8_t port_link_change = 0;
+
+static int ssdk_port_link_event_send(struct notifier_block *unused,
+				unsigned long event, void *ptr)
+{
+	ssdk_port_status *port_status = (ssdk_port_status *) ptr;
+
+	mutex_lock(&port_link_lock);
+	port_link_status[port_status->port_id] = *port_status;
+	port_link_change = 1 ;
+	mutex_unlock(&port_link_lock);
+
+	wake_up_interruptible(&port_link_wq);
+
+	return 0;
+}
+
+void ssdk_port_link_event_receive(ssdk_port_status *ports_status[])
+{
+	if(!port_link_change) {
+		wait_event_interruptible(port_link_wq, port_link_change != 0);
+	}
+
+	mutex_lock(&port_link_lock);
+	memcpy(ports_status, port_link_status, sizeof(port_link_status));
+	port_link_change = 0;
+	mutex_unlock(&port_link_lock);
+
+	return;
+}
+
+static struct notifier_block ssdk_port_link_notifier =
+			{ .notifier_call = ssdk_port_link_event_send };
+
+#endif
 static int __init regi_init(void)
 {
 	a_uint32_t num = 0, dev_id = 0;
@@ -4103,6 +4144,11 @@ static int __init regi_init(void)
 	ssdk_dev_notifier.priority = 1;
 	register_netdevice_notifier(&ssdk_dev_notifier);
 
+#ifdef BOARD_MDM_LE
+	mutex_init(&port_link_lock);
+	ssdk_port_link_notify_register(&ssdk_port_link_notifier);
+#endif
+
 out:
 	if (rv == 0)
 		SSDK_INFO("qca-ssdk module init succeeded!\n");
@@ -4149,6 +4195,9 @@ regi_exit(void)
 	}
 
 	unregister_netdevice_notifier(&ssdk_dev_notifier);
+#ifdef BOARD_MDM_LE
+	ssdk_port_link_notify_unregister(&ssdk_port_link_notifier);
+#endif
 
 	ssdk_free_priv();
 }
