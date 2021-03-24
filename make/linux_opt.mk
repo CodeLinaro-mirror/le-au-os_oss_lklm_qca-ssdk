@@ -377,7 +377,7 @@ ifeq (KSLIB, $(MODULE_TYPE))
 
   endif
 
-  ifeq ($(OS_VER),$(filter 4_9 4_1 4_14, $(OS_VER)))
+  ifeq ($(OS_VER),$(filter 5_4 4_9 4_1 4_14, $(OS_VER)))
                 MODULE_CFLAG += -DKVER34
                 MODULE_CFLAG += -DKVER32
             MODULE_CFLAG += -DLNX26_22
