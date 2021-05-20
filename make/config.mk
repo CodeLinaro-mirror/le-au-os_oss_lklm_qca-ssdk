@@ -70,7 +70,7 @@ else
      ifneq (TRUE, $(FAL))
          $(error FAL must be TRUE when CHIP_TYPE is defined as ALL_CHIP!)
      endif
-     SUPPORT_CHIP = ISIS ISISC SHIVA DESS
+     SUPPORT_CHIP = ISIS ISISC SHIVA DESS SCOMPHY
   endif
 
   ifndef SUPPORT_CHIP

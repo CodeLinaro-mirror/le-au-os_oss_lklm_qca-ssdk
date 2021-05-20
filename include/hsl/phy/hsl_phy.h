@@ -210,6 +210,22 @@ extern "C" {
 
 	typedef sw_error_t(*hsl_phy_get_status) (a_uint32_t dev_id,
 				a_uint32_t phy_id, struct port_phy_status *phy_status);
+
+	typedef sw_error_t(*hsl_phy_eee_adv_set) (a_uint32_t dev_id,
+					      a_uint32_t phy_id,
+					      a_uint32_t adv);
+	typedef sw_error_t(*hsl_phy_eee_adv_get) (a_uint32_t dev_id,
+					      a_uint32_t phy_id,
+					      a_uint32_t * adv);
+	typedef sw_error_t(*hsl_phy_eee_partner_adv_get) (a_uint32_t dev_id,
+					      a_uint32_t phy_id,
+					      a_uint32_t * adv);
+	typedef sw_error_t(*hsl_phy_eee_cap_get) (a_uint32_t dev_id,
+					      a_uint32_t phy_id,
+					      a_uint32_t * cap);
+	typedef sw_error_t(*hsl_phy_eee_status_get) (a_uint32_t dev_id,
+					      a_uint32_t phy_id,
+					      a_uint32_t * status);
 	typedef struct hsl_phy_ops_s {
 
 		hsl_phy_init phy_init;
@@ -272,6 +288,11 @@ extern "C" {
 		hsl_phy_counter_show  phy_counter_show;
 		hsl_phy_serdes_reset phy_serdes_reset;
 		hsl_phy_get_status phy_get_status;
+		hsl_phy_eee_adv_set phy_eee_adv_set;
+		hsl_phy_eee_adv_get phy_eee_adv_get;
+		hsl_phy_eee_partner_adv_get phy_eee_partner_adv_get;
+		hsl_phy_eee_cap_get phy_eee_cap_get;
+		hsl_phy_eee_status_get phy_eee_status_get;
 	} hsl_phy_ops_t;
 
 typedef struct phy_driver_instance {
@@ -279,6 +300,7 @@ typedef struct phy_driver_instance {
 	a_uint32_t port_bmp[SW_MAX_NR_DEV];
 	hsl_phy_ops_t *phy_ops;
 	int (*init)(a_uint32_t dev_id, a_uint32_t portbmp);
+	void (*exit)(a_uint32_t dev_id, a_uint32_t portbmp);
 } phy_driver_instance_t;
 
 typedef enum
@@ -288,12 +310,14 @@ typedef enum
 	MALIBU_PHY_CHIP,
 	AQUANTIA_PHY_CHIP,
 	QCA803X_PHY_CHIP,
+	QCA808X_PHY_CHIP,
 	MAX_PHY_CHIP,
 } phy_type_t;
 
 typedef struct {
 	a_uint32_t phy_address[SW_MAX_NR_PORT];
 	a_uint32_t phy_type[SW_MAX_NR_PORT];
+	a_uint8_t phy_access_type[SW_MAX_NR_PORT];
 	a_bool_t phy_c45[SW_MAX_NR_PORT];
 	a_bool_t phy_combo[SW_MAX_NR_PORT];
 } phy_info_t;
@@ -303,6 +327,8 @@ typedef struct {
 #define QCA8030_PHY 0x004DD076
 #define QCA8033_PHY 0x004DD074
 #define QCA8035_PHY 0x004DD072
+#define QCA8081_PHY 0x004DD100
+#define QCA8081_PHY_V1_1 0x004DD101
 #define F1V1_PHY 0x004DD033
 #define F1V2_PHY 0x004DD034
 #define F1V3_PHY 0x004DD035
@@ -320,6 +346,8 @@ typedef struct {
 #define CABLE_PAIR_B  1
 #define CABLE_PAIR_C  2
 #define CABLE_PAIR_D  3
+#define PHY_MDIO_ACCESS         0
+#define PHY_I2C_ACCESS          1
 
 sw_error_t
 hsl_phy_api_ops_register(phy_type_t phy_type, hsl_phy_ops_t * phy_api_ops);
@@ -366,6 +394,13 @@ hsl_port_phy_combo_capability_get(a_uint32_t dev_id, a_uint32_t port_id);
 void
 hsl_port_phy_combo_capability_set(a_uint32_t dev_id, a_uint32_t port_id,
 		a_bool_t enable);
+
+a_uint8_t
+hsl_port_phy_access_type_get(a_uint32_t dev_id, a_uint32_t port_id);
+
+void
+hsl_port_phy_access_type_set(a_uint32_t dev_id, a_uint32_t port_id,
+		a_uint8_t access_type);
 
 sw_error_t
 hsl_ssdk_phy_serdes_reset(a_uint32_t dev_id);
