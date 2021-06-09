@@ -46,6 +46,12 @@ endif
 ifeq (TRUE, $(IN_QCA803X_PHY))
     SRC_LIST += qca803x_phy.c
 endif
+
+ifeq (TRUE, $(IN_QCA808X_PHY))
+    SRC_LIST += qca808x_phy.c
+    SRC_LIST += qca808x.c
+endif
+
 SRC_LIST += hsl_phy.c
 
 ifeq (linux, $(OS))
