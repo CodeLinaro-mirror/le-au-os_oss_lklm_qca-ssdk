@@ -105,12 +105,14 @@ void __iomem *hppe_uniphy_addr = NULL;
 
 struct mutex switch_mdio_lock;
 
-//#define BOARD_MDM_LE
-
 #ifdef BOARD_MDM_LE
-#define MDM_LE_MDIO_BUS_NAME		       "dwc_phy"
+#define MDM_LE_MDIO_BUS_NAME		"dwc_phy"
 #define MDM_LE_MDIO_BUS_ID			0x1
 #define MDM_LE_MDIO_PHY_ID			0x0
+
+#define MDM_LE_NTN3_MDIO_BUS_NAME		"tc956xmac"
+#define MDM_LE_NTN3_MDIO_BUS_ID			0x1
+#define MDM_LE_NTN3_MDIO_PHY_ID			0x1c
 #endif
 
 #ifdef BOARD_IPQ806X
@@ -513,22 +515,21 @@ qca_uniphy_reg_write(a_uint32_t dev_id, a_uint32_t uniphy_index,
 	return 0;
 }
 
-static int miibus_get(a_uint32_t dev_id)
+static int miibus_mdm_get(const char *mdio_bus_name, int mdio_bus_id, int mdio_phy_id)
 {
-#ifdef BOARD_MDM_LE
 	struct phy_device *phydev;
 	struct device *miidev;
 	char busid[MII_BUS_ID_SIZE];
 	char phy_id_fmt[MII_BUS_ID_SIZE + 3];
 
-	snprintf(busid, MII_BUS_ID_SIZE, "%s-%x", MDM_LE_MDIO_BUS_NAME, MDM_LE_MDIO_BUS_ID);
-	snprintf(phy_id_fmt, MII_BUS_ID_SIZE + 3, "%s:%02x", busid, MDM_LE_MDIO_PHY_ID);
+	snprintf(busid, MII_BUS_ID_SIZE, "%s-%x", mdio_bus_name, mdio_bus_id);
+	snprintf(phy_id_fmt, MII_BUS_ID_SIZE + 3, "%s:%02x", busid, mdio_phy_id);
 
 	miidev = bus_find_device_by_name(&mdio_bus_type, NULL, phy_id_fmt);
 	if (miidev) {
-		printk("mii bus is ready on MDM\n");
+		printk("mii bus[%s] is ready on MDM\n", phy_id_fmt);
 	} else {
-		printk("cannot get mii bus on MDM\n");
+		printk("cannot get mii bus[%s] on MDM\n", phy_id_fmt);
 		return 1;
 	}
 
@@ -540,7 +541,18 @@ static int miibus_get(a_uint32_t dev_id)
 		return 1;
 	}
 
-	printk("[mdio bus read] phy:%d reg:1=0x%04x\n", MDM_LE_MDIO_PHY_ID, mdiobus_read(miibus, MDM_LE_MDIO_PHY_ID, 1));
+	printk("mdio read phy:%d reg:1=0x%04x\n", mdio_phy_id, mdiobus_read(miibus, mdio_phy_id, 1));
+	return 0;
+}
+
+static int miibus_get(a_uint32_t dev_id)
+{
+#ifdef BOARD_MDM_LE
+	if(miibus_mdm_get(MDM_LE_MDIO_BUS_NAME, MDM_LE_MDIO_BUS_ID, MDM_LE_MDIO_PHY_ID)) {
+		if(miibus_mdm_get(MDM_LE_NTN3_MDIO_BUS_NAME, MDM_LE_NTN3_MDIO_BUS_ID, MDM_LE_NTN3_MDIO_PHY_ID)) {
+			return 1;
+		}
+	}
 
 #elif defined(CONFIG_OF) && (LINUX_VERSION_CODE >= KERNEL_VERSION(3,14,0))
 	#ifndef BOARD_AR71XX
