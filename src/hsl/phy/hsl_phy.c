@@ -14,6 +14,7 @@
 
 #include "sw.h"
 #include "hsl_phy.h"
+#include "hsl.h"
 #if defined(ISIS) ||defined(ISISC) ||defined(GARUDA)
 #include <f1_phy.h>
 #endif
@@ -29,6 +30,9 @@
 #ifdef IN_QCA803X_PHY
 #include <qca803x_phy.h>
 #endif
+#ifdef IN_QCA808X_PHY
+#include <qca808x_phy.h>
+#endif
 
 #include "sw.h"
 #include "ssdk_plat.h"
@@ -40,31 +44,36 @@ a_uint32_t port_bmp[SW_MAX_NR_DEV] = {0};
 phy_driver_instance_t ssdk_phy_driver[] =
 {
 	#if defined(ISIS) ||defined(ISISC) ||defined(GARUDA)
-	{F1_PHY_CHIP, {0}, NULL, f1_phy_init},
+	{F1_PHY_CHIP, {0}, NULL, f1_phy_init, NULL},
 	#else
-	{F1_PHY_CHIP, {0}, NULL, NULL},
+	{F1_PHY_CHIP, {0}, NULL, NULL, NULL},
 	#endif
 	#if defined(ATHENA) ||defined(SHIVA) ||defined(HORUS)
-	{F2_PHY_CHIP, {0}, NULL, f2_phy_init},
+	{F2_PHY_CHIP, {0}, NULL, f2_phy_init, NULL},
 	#else
-	{F2_PHY_CHIP, {0}, NULL, NULL},
+	{F2_PHY_CHIP, {0}, NULL, NULL, NULL},
 	#endif
 	#ifdef IN_MALIBU_PHY
-	{MALIBU_PHY_CHIP, {0}, NULL, malibu_phy_init},
+	{MALIBU_PHY_CHIP, {0}, NULL, malibu_phy_init, NULL},
 	#else
-	{MALIBU_PHY_CHIP, {0}, NULL, NULL},
+	{MALIBU_PHY_CHIP, {0}, NULL, NULL, NULL},
 	#endif
 	#ifdef IN_AQUANTIA_PHY
-	{AQUANTIA_PHY_CHIP, {0}, NULL, aquantia_phy_init},
+	{AQUANTIA_PHY_CHIP, {0}, NULL, aquantia_phy_init, NULL},
 	#else
-	{AQUANTIA_PHY_CHIP, {0}, NULL, NULL},
+	{AQUANTIA_PHY_CHIP, {0}, NULL, NULL, NULL},
 	#endif
 	#ifdef IN_QCA803X_PHY
-	{QCA803X_PHY_CHIP, {0}, NULL, qca803x_phy_init},
+	{QCA803X_PHY_CHIP, {0}, NULL, qca803x_phy_init, NULL},
 	#else
-	{QCA803X_PHY_CHIP, {0}, NULL, NULL},
+	{QCA803X_PHY_CHIP, {0}, NULL, NULL, NULL},
 	#endif
-	{MAX_PHY_CHIP, {0}, NULL, NULL}
+	#ifdef IN_QCA808X_PHY
+	{QCA808X_PHY_CHIP, {0}, NULL, qca808x_phy_init, qca808x_phy_exit},
+	#else
+	{QCA808X_PHY_CHIP, {0}, NULL, NULL, NULL},
+	#endif
+	{MAX_PHY_CHIP, {0}, NULL, NULL, NULL}
 };
 sw_error_t hsl_phy_api_ops_register(phy_type_t phy_type, hsl_phy_ops_t * phy_api_ops)
 {
@@ -168,10 +177,14 @@ int ssdk_phy_driver_init(a_uint32_t dev_id, ssdk_init_cfg *cfg)
 				case QCA8035_PHY:
 					phytype = QCA803X_PHY_CHIP;
 					break;
+				case QCA8081_PHY_V1_1:
+					phytype = QCA808X_PHY_CHIP;
+					printk("QCA808X_PHY_CHIP detected\n");
+					break;
 				default:
 					phytype = MAX_PHY_CHIP;
-					SSDK_INFO("dev_id = %d, phy_adress = %d, phy_id = 0x%x phy type doesn't match\n",
-							dev_id, phy_info[dev_id]->phy_address[i], phy_id);
+					//SSDK_INFO("dev_id = %d, phy_adress = %d, phy_id = 0x%x phy type doesn't match\n",
+					//		dev_id, phy_info[dev_id]->phy_address[i], phy_id);
 			}
 
 			if (MAX_PHY_CHIP != phytype) {
@@ -285,6 +298,27 @@ hsl_port_phy_combo_capability_set(a_uint32_t dev_id, a_uint32_t port_id,
 	return;
 }
 
+a_uint8_t
+hsl_port_phy_access_type_get(a_uint32_t dev_id, a_uint32_t port_id)
+{
+	if (dev_id >= SW_MAX_NR_DEV)
+		return 0;
+
+	return phy_info[dev_id]->phy_access_type[port_id];
+}
+
+void
+hsl_port_phy_access_type_set(a_uint32_t dev_id, a_uint32_t port_id,
+		a_uint8_t access_type)
+{
+	if (dev_id >= SW_MAX_NR_DEV)
+		return;
+
+	phy_info[dev_id]->phy_access_type[port_id] = access_type;
+
+	return;
+}
+
 void
 hsl_port_phy_c45_capability_set(a_uint32_t dev_id, a_uint32_t port_id,
 		a_bool_t enable)
@@ -339,10 +373,15 @@ hsl_ssdk_phy_mode_set(a_uint32_t dev_id, fal_port_interface_mode_t mode)
 }
 sw_error_t ssdk_phy_driver_cleanup(void)
 {
-	a_uint32_t i = 0;
+	a_uint32_t i = 0, j = 0;
 
-	for(i = 0; i < MAX_PHY_CHIP;i++) {
-
+	for (i = 0; i < MAX_PHY_CHIP;i++) {
+		for (j = 0; j < SW_MAX_NR_DEV; j++) {
+			if (ssdk_phy_driver[i].port_bmp[j] != 0 &&
+			    ssdk_phy_driver[i].exit != NULL) {
+				ssdk_phy_driver[i].exit(j, ssdk_phy_driver[i].port_bmp[j]);
+			}
+		}
 		if(ssdk_phy_driver[i].phy_ops != NULL)
 		{
 			kfree(ssdk_phy_driver[i].phy_ops);

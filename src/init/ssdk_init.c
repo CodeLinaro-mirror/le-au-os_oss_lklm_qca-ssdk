@@ -1133,6 +1133,7 @@ qca_ar8327_hw_init(struct qca_phy_priv *priv)
 
 #if defined(IN_SWCONFIG)
 #ifndef BOARD_AR71XX
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0))
 static int
 qca_ar8327_sw_get_reg_val(struct switch_dev *dev,
                                     int reg, int *val)
@@ -1146,6 +1147,7 @@ qca_ar8327_sw_set_reg_val(struct switch_dev *dev,
 {
 	return 0;
 }
+#endif
 #endif
 static struct switch_attr qca_ar8327_globals[] = {
 	{
@@ -1237,8 +1239,10 @@ const struct switch_dev_ops qca_ar8327_sw_ops = {
 	.reset_switch = qca_ar8327_sw_reset_switch,
 	.get_port_link = qca_ar8327_sw_get_port_link,
 #ifndef BOARD_AR71XX
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0))
 	.get_reg_val = qca_ar8327_sw_get_reg_val,
 	.set_reg_val = qca_ar8327_sw_set_reg_val,
+#endif
 #endif
 };
 #endif
@@ -1479,19 +1483,24 @@ dess_rgmii_mac_work_stop(struct qca_phy_priv *priv)
 #endif
 
 void
+qca_mac_port_status_init(a_uint32_t dev_id, a_uint32_t port_id)
+{
+	qca_phy_priv_global[dev_id]->port_old_link[port_id - 1] = 0;
+	qca_phy_priv_global[dev_id]->port_old_speed[port_id - 1] = FAL_SPEED_BUTT;
+	qca_phy_priv_global[dev_id]->port_old_duplex[port_id - 1] = FAL_DUPLEX_BUTT;
+	qca_phy_priv_global[dev_id]->port_old_tx_flowctrl[port_id - 1] = A_FALSE;
+	qca_phy_priv_global[dev_id]->port_old_rx_flowctrl[port_id - 1] = A_FALSE;
+	qca_phy_priv_global[dev_id]->port_tx_flowctrl_forcemode[port_id - 1] = A_FALSE;
+	qca_phy_priv_global[dev_id]->port_rx_flowctrl_forcemode[port_id - 1] = A_FALSE;
+}
+
+void
 qca_mac_sw_sync_port_status_init(a_uint32_t dev_id)
 {
 	a_uint32_t port_id;
 
-	for (port_id = 1; port_id < SW_MAX_NR_PORT; port_id ++) {
-
-		qca_phy_priv_global[dev_id]->port_old_link[port_id - 1] = 0;
-		qca_phy_priv_global[dev_id]->port_old_speed[port_id - 1] = FAL_SPEED_BUTT;
-		qca_phy_priv_global[dev_id]->port_old_duplex[port_id - 1] = FAL_DUPLEX_BUTT;
-		qca_phy_priv_global[dev_id]->port_old_tx_flowctrl[port_id - 1] = A_FALSE;
-		qca_phy_priv_global[dev_id]->port_old_rx_flowctrl[port_id - 1] = A_FALSE;
-		qca_phy_priv_global[dev_id]->port_tx_flowctrl_forcemode[port_id - 1] = A_FALSE;
-		qca_phy_priv_global[dev_id]->port_rx_flowctrl_forcemode[port_id - 1] = A_FALSE;
+	for (port_id = SSDK_PHYSICAL_PORT1; port_id < SW_MAX_NR_PORT; port_id ++) {
+		qca_mac_port_status_init(dev_id, port_id);
 	}
 }
 void
@@ -3015,6 +3024,30 @@ static sw_error_t ssdk_dt_parse(ssdk_init_cfg *cfg, a_uint32_t num, a_uint32_t *
 	return SW_OK;
 }
 
+#ifdef IN_QCA808X_PHY
+static sw_error_t ssdk_dt_qca808x_default(ssdk_init_cfg *cfg, a_uint32_t num, a_uint32_t *dev_idp)
+{
+	a_uint32_t dev_id = 0;
+	ssdk_dt_cfg *ssdk_dt_priv = ssdk_dt_global.ssdk_dt_switch_nodes[dev_id];
+
+	ssdk_dt_priv->device_id = dev_id;
+	ssdk_dt_priv->ess_switch_flag = A_TRUE;
+	ssdk_dt_priv->of_node = NULL;
+	ssdk_dt_priv->ess_clk= ERR_PTR(-ENOENT);
+	ssdk_dt_priv->cmnblk_clk = ERR_PTR(-ENOENT);
+	ssdk_dt_priv->switch_reg_access_mode = HSL_REG_MDIO;
+	qca_ssdk_phy_address_set(dev_id, 5, 28);
+	ssdk_dt_priv->port_cfg.cpu_bmp = 0x1;
+	ssdk_dt_priv->port_cfg.lan_bmp = 0x3e;
+	ssdk_dt_priv->port_cfg.wan_bmp = 0x40;
+	qca_ssdk_port_bmp_set(dev_id, ssdk_dt_priv->port_cfg.lan_bmp|ssdk_dt_priv->port_cfg.wan_bmp);
+	*dev_idp = dev_id;
+
+	SSDK_INFO("ssdk_dt_qca808x_default done\n");
+	return SW_OK;
+}
+#endif
+
 #endif
 #endif
 
@@ -3189,6 +3222,7 @@ static int chip_is_scomphy(a_uint32_t dev_id, ssdk_init_cfg* cfg)
 				case QCA8030_PHY:
 				case QCA8033_PHY:
 				case QCA8035_PHY:
+				case QCA8081_PHY_V1_1:
 					cfg->chip_type = CHIP_SCOMPHY;
 					rv = SW_OK;
 					break;
@@ -4065,9 +4099,12 @@ static int __init regi_init(void)
 
 		#ifndef BOARD_AR71XX
 		#if defined(CONFIG_OF) && (LINUX_VERSION_CODE >= KERNEL_VERSION(3,14,0))
-		if(SW_DISABLE == ssdk_dt_parse(&cfg, num, &dev_id)) {
+		if(SW_OK != ssdk_dt_parse(&cfg, num, &dev_id)) {
 			SSDK_INFO("ess-switch node is unavalilable\n");
-			continue;
+#ifdef IN_QCA808X_PHY
+			if(SW_OK != ssdk_dt_qca808x_default(&cfg, num, &dev_id))
+#endif
+				continue;
 		}
 		#endif
 		#endif
