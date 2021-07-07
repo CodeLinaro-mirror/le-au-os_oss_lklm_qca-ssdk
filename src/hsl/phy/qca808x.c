@@ -19,9 +19,10 @@
 #endif
 #include <linux/gpio.h>
 #include <linux/interrupt.h>
+#include <linux/netdevice.h>
 
 #define PHY_INVALID_DATA            0xffff
-#define QCA808X_INTR_INIT           0xec00
+#define QCA808X_INTR_INIT           0xec01
 
 #define QCA808X_PHY_LINK_UP         1
 #define QCA808X_PHY_LINK_DOWN       0
@@ -161,15 +162,43 @@ static sw_error_t qca808x_phy_config_init(struct phy_device *phydev)
 	return SW_OK;
 }
 
+static void qca808x_mac_addr_init(struct net_device *dev, a_uint32_t dev_id,
+							  	a_uint32_t phy_addr)
+{
+	fal_mac_addr_t mac = {0};
+
+	aos_mem_copy(mac.uc, (a_uint8_t *)dev->dev_addr, sizeof(mac.uc));
+	qca808x_phy_set_magic_frame_mac(dev_id, phy_addr, &mac);
+
+	SSDK_INFO("%s %02x-%02x-%02x-%02x-%02x-%02x\n", dev->name, \
+		(a_uint32_t)mac.uc[0], (a_uint32_t)mac.uc[1], (a_uint32_t)mac.uc[2],\
+		(a_uint32_t)mac.uc[3], (a_uint32_t)mac.uc[4], (a_uint32_t)mac.uc[5]);
+}
+
 static int qca808x_config_init(struct phy_device *phydev)
 {
 	int ret = 0;
+	qca808x_priv *priv = phydev->priv;
+	const struct qca808x_phy_info *pdata = priv->phy_info;
+	struct net_device *dev = phydev->attached_dev;
+
 #if defined(IN_LINUX_STD_PTP)
 	/* ptp function initialization */
 	ret |= qca808x_ptp_config_init(phydev);
 #endif
 
 	ret |= qca808x_phy_config_init(phydev);
+
+	if (dev && pdata) {
+		qca808x_mac_addr_init(dev, pdata->dev_id, pdata->phy_addr);
+		qca808x_phy_set_wol_status(pdata->dev_id, pdata->phy_addr, A_TRUE);
+
+		/* test PHY interrupt without emac */
+		/*
+			phydev->interrupts = PHY_INTERRUPT_ENABLED;
+			phydev->drv->config_intr(phydev);
+		*/
+	}
 
 	return ret;
 }
