@@ -466,6 +466,7 @@ static int qca808x_suspend(struct phy_device *phydev)
 	a_uint32_t dev_id = 0, phy_id = 0;
 	qca808x_priv *priv = phydev->priv;
 	const struct qca808x_phy_info *pdata = priv->phy_info;
+	a_bool_t enable;
 
 	if (!pdata) {
 		return SW_FAIL;
@@ -474,12 +475,15 @@ static int qca808x_suspend(struct phy_device *phydev)
 	dev_id = pdata->dev_id;
 	phy_id = pdata->phy_addr;
 
-	return qca808x_phy_poweroff(dev_id, phy_id);
+	qca808x_phy_get_wol_status(dev_id, phy_id, &enable);
+
+	return enable? 0:qca808x_phy_poweroff(dev_id, phy_id);
 }
 
 static int qca808x_resume(struct phy_device *phydev)
 {
 	a_uint32_t dev_id = 0, phy_id = 0;
+	a_uint16_t phy_data;
 	qca808x_priv *priv = phydev->priv;
 	const struct qca808x_phy_info *pdata = priv->phy_info;
 
@@ -490,7 +494,9 @@ static int qca808x_resume(struct phy_device *phydev)
 	dev_id = pdata->dev_id;
 	phy_id = pdata->phy_addr;
 
-	return qca808x_phy_poweron(dev_id, phy_id);
+	phy_data = qca808x_phy_reg_read(dev_id, phy_id, QCA808X_PHY_CONTROL);
+
+	return (phy_data & QCA808X_CTRL_POWER_DOWN)? qca808x_phy_poweron(dev_id, phy_id):0;
 }
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4,4,0))
