@@ -19,9 +19,11 @@
 #endif
 #include <linux/gpio.h>
 #include <linux/interrupt.h>
+#include <linux/netdevice.h>
+#include <linux/etherdevice.h>
 
 #define PHY_INVALID_DATA            0xffff
-#define QCA808X_INTR_INIT           0xec00
+#define QCA808X_INTR_INIT           0xec01
 
 #define QCA808X_PHY_LINK_UP         1
 #define QCA808X_PHY_LINK_DOWN       0
@@ -160,6 +162,62 @@ static sw_error_t qca808x_phy_config_init(struct phy_device *phydev)
 
 	return SW_OK;
 }
+
+static int qca808x_dev_addr_init(a_uint32_t dev_id, a_uint32_t phy_addr,
+								struct net_device *dev)
+{
+	fal_mac_addr_t mac = {0};
+
+	if (!is_valid_ether_addr(dev->dev_addr))
+		return -EINVAL;
+
+	aos_mem_copy(mac.uc, (a_uint8_t *)dev->dev_addr, sizeof(mac.uc));
+	qca808x_phy_set_magic_frame_mac(dev_id, phy_addr, &mac);
+
+	SSDK_INFO("%s %02x-%02x-%02x-%02x-%02x-%02x\n", dev->name, \
+		(a_uint32_t)mac.uc[0], (a_uint32_t)mac.uc[1], (a_uint32_t)mac.uc[2],\
+		(a_uint32_t)mac.uc[3], (a_uint32_t)mac.uc[4], (a_uint32_t)mac.uc[5]);
+
+	return 0;
+}
+
+static void qca808x_get_wol(struct phy_device *phydev, struct ethtool_wolinfo *wol)
+{
+	qca808x_priv *priv = phydev->priv;
+	const struct qca808x_phy_info *pdata = priv->phy_info;
+	a_bool_t enable;
+
+	if (!pdata) {
+		return;
+	}
+
+	qca808x_phy_get_wol_status(pdata->dev_id, pdata->phy_addr, &enable);
+	wol->wolopts = enable ? WAKE_PHY : 0;
+	wol->supported = WAKE_MAGIC | WAKE_PHY;
+}
+
+static int qca808x_set_wol(struct phy_device *phydev, struct ethtool_wolinfo *wol)
+{
+	qca808x_priv *priv = phydev->priv;
+	const struct qca808x_phy_info *pdata = priv->phy_info;
+	struct net_device *dev = phydev->attached_dev;
+	a_bool_t enable;
+	int err = 0;
+
+	if (!dev)
+		return -ENODEV;
+
+	enable = (wol->wolopts & WAKE_PHY) ? A_TRUE : A_FALSE;
+	if(qca808x_phy_set_wol_status(pdata->dev_id, pdata->phy_addr, enable) != SW_OK)
+		return -EPERM;
+
+
+	if (wol->wolopts & WAKE_MAGIC)
+		err = qca808x_dev_addr_init(pdata->dev_id, pdata->phy_addr, dev);
+
+	return err;
+}
+
 
 static int qca808x_config_init(struct phy_device *phydev)
 {
@@ -408,6 +466,7 @@ static int qca808x_suspend(struct phy_device *phydev)
 	a_uint32_t dev_id = 0, phy_id = 0;
 	qca808x_priv *priv = phydev->priv;
 	const struct qca808x_phy_info *pdata = priv->phy_info;
+	a_bool_t enable;
 
 	if (!pdata) {
 		return SW_FAIL;
@@ -416,12 +475,15 @@ static int qca808x_suspend(struct phy_device *phydev)
 	dev_id = pdata->dev_id;
 	phy_id = pdata->phy_addr;
 
-	return qca808x_phy_poweroff(dev_id, phy_id);
+	qca808x_phy_get_wol_status(dev_id, phy_id, &enable);
+
+	return enable? 0:qca808x_phy_poweroff(dev_id, phy_id);
 }
 
 static int qca808x_resume(struct phy_device *phydev)
 {
 	a_uint32_t dev_id = 0, phy_id = 0;
+	a_uint16_t phy_data;
 	qca808x_priv *priv = phydev->priv;
 	const struct qca808x_phy_info *pdata = priv->phy_info;
 
@@ -432,7 +494,9 @@ static int qca808x_resume(struct phy_device *phydev)
 	dev_id = pdata->dev_id;
 	phy_id = pdata->phy_addr;
 
-	return qca808x_phy_poweron(dev_id, phy_id);
+	phy_data = qca808x_phy_reg_read(dev_id, phy_id, QCA808X_PHY_CONTROL);
+
+	return (phy_data & QCA808X_CTRL_POWER_DOWN)? qca808x_phy_poweron(dev_id, phy_id):0;
 }
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4,4,0))
@@ -523,6 +587,8 @@ struct phy_driver qca808x_phy_driver = {
 	.read_status	= qca808x_read_status,
 	.suspend	= qca808x_suspend,
 	.resume		= qca808x_resume,
+	.get_wol	= qca808x_get_wol,
+	.set_wol	= qca808x_set_wol,
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4,4,0))
 	.soft_reset	= qca808x_soft_reset,
 	.link_change_notify     = qca808x_link_change_notify,
