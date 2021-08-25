@@ -186,6 +186,7 @@ static void qca808x_get_wol(struct phy_device *phydev, struct ethtool_wolinfo *w
 	qca808x_priv *priv = phydev->priv;
 	const struct qca808x_phy_info *pdata = priv->phy_info;
 	a_bool_t enable;
+	fal_mac_addr_t mac = {0};
 
 	if (!pdata) {
 		return;
@@ -193,6 +194,10 @@ static void qca808x_get_wol(struct phy_device *phydev, struct ethtool_wolinfo *w
 
 	qca808x_phy_get_wol_status(pdata->dev_id, pdata->phy_addr, &enable);
 	wol->wolopts = enable ? WAKE_PHY : 0;
+
+	qca808x_phy_get_magic_frame_mac(pdata->dev_id, pdata->phy_addr, &mac);
+	wol->wolopts |= !is_zero_ether_addr(mac.uc) ? WAKE_MAGIC : 0;
+
 	wol->supported = WAKE_MAGIC | WAKE_PHY;
 }
 
@@ -202,6 +207,7 @@ static int qca808x_set_wol(struct phy_device *phydev, struct ethtool_wolinfo *wo
 	const struct qca808x_phy_info *pdata = priv->phy_info;
 	struct net_device *dev = phydev->attached_dev;
 	a_bool_t enable;
+	fal_mac_addr_t zero_mac = {0};
 	int err = 0;
 
 	if (!dev)
@@ -214,6 +220,8 @@ static int qca808x_set_wol(struct phy_device *phydev, struct ethtool_wolinfo *wo
 
 	if (wol->wolopts & WAKE_MAGIC)
 		err = qca808x_dev_addr_init(pdata->dev_id, pdata->phy_addr, dev);
+	else
+		err = qca808x_phy_set_magic_frame_mac(pdata->dev_id, pdata->phy_addr, &zero_mac);
 
 	return err;
 }
