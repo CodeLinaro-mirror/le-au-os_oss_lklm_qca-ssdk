@@ -439,6 +439,7 @@ static int qca808x_read_status(struct phy_device *phydev)
 	a_uint32_t dev_id = 0, phy_id = 0;
 	qca808x_priv *priv = phydev->priv;
 	const struct qca808x_phy_info *pdata = priv->phy_info;
+	a_uint16_t phy_data;
 
 	if (!pdata) {
 		return SW_FAIL;
@@ -472,6 +473,10 @@ static int qca808x_read_status(struct phy_device *phydev)
 
 	if (phy_status.duplex == FAL_FULL_DUPLEX) {
 		phydev->duplex = DUPLEX_FULL;
+
+		phy_data = qca808x_phy_reg_read(dev_id, phy_id, QCA808X_LINK_PARTNER_ABILITY);
+		phydev->pause = phy_data & LPA_PAUSE_CAP ? 1 : 0;
+		phydev->asym_pause = phy_data & LPA_PAUSE_ASYM ? 1 : 0;
 	} else {
 		phydev->duplex = DUPLEX_HALF;
 	}
