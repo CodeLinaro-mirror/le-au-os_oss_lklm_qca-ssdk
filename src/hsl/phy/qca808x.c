@@ -23,7 +23,7 @@
 #include <linux/etherdevice.h>
 
 #define PHY_INVALID_DATA            0xffff
-#define QCA808X_INTR_INIT           0xec00
+#define QCA808X_INTR_INIT           0xec01
 
 #define QCA808X_PHY_LINK_UP         1
 #define QCA808X_PHY_LINK_DOWN       0
@@ -266,16 +266,6 @@ static int qca808x_config_intr(struct phy_device *phydev)
 		err = qca808x_phy_reg_write(dev_id, phy_id,
 				QCA808X_PHY_INTR_MASK, 0);
 	}
-
-	/*set interrupt wol active_high for gpio int rising edge*/
-	phy_data = qca808x_phy_mmd_read(dev_id, phy_id, QCA808X_PHY_MMD7_NUM,
-			QCA808X_PHY_MMD7_INTN);
-
-	phy_data &= ~QCA808X_PHY_MMD7_INTN_WOL_POLARITY_MASK;
-	phy_data |= QCA808X_PHY_MMD7_INTN_WOL_POLARITY_HIGH;
-
-	err = qca808x_phy_mmd_write(dev_id, phy_id, QCA808X_PHY_MMD7_NUM,
-			QCA808X_PHY_MMD7_INTN, phy_data);
 
 	return err;
 }
