@@ -23,7 +23,7 @@
 #include <linux/etherdevice.h>
 
 #define PHY_INVALID_DATA            0xffff
-#define QCA808X_INTR_INIT           0xec01
+#define QCA808X_INTR_INIT           0xec00
 
 #define QCA808X_PHY_LINK_UP         1
 #define QCA808X_PHY_LINK_DOWN       0
@@ -186,6 +186,7 @@ static void qca808x_get_wol(struct phy_device *phydev, struct ethtool_wolinfo *w
 	qca808x_priv *priv = phydev->priv;
 	const struct qca808x_phy_info *pdata = priv->phy_info;
 	a_bool_t enable;
+	fal_mac_addr_t mac = {0};
 
 	if (!pdata) {
 		return;
@@ -193,6 +194,10 @@ static void qca808x_get_wol(struct phy_device *phydev, struct ethtool_wolinfo *w
 
 	qca808x_phy_get_wol_status(pdata->dev_id, pdata->phy_addr, &enable);
 	wol->wolopts = enable ? WAKE_PHY : 0;
+
+	qca808x_phy_get_magic_frame_mac(pdata->dev_id, pdata->phy_addr, &mac);
+	wol->wolopts |= !is_zero_ether_addr(mac.uc) ? WAKE_MAGIC : 0;
+
 	wol->supported = WAKE_MAGIC | WAKE_PHY;
 }
 
@@ -202,6 +207,7 @@ static int qca808x_set_wol(struct phy_device *phydev, struct ethtool_wolinfo *wo
 	const struct qca808x_phy_info *pdata = priv->phy_info;
 	struct net_device *dev = phydev->attached_dev;
 	a_bool_t enable;
+	fal_mac_addr_t zero_mac = {0};
 	int err = 0;
 
 	if (!dev)
@@ -214,6 +220,8 @@ static int qca808x_set_wol(struct phy_device *phydev, struct ethtool_wolinfo *wo
 
 	if (wol->wolopts & WAKE_MAGIC)
 		err = qca808x_dev_addr_init(pdata->dev_id, pdata->phy_addr, dev);
+	else
+		err = qca808x_phy_set_magic_frame_mac(pdata->dev_id, pdata->phy_addr, &zero_mac);
 
 	return err;
 }
@@ -258,6 +266,16 @@ static int qca808x_config_intr(struct phy_device *phydev)
 		err = qca808x_phy_reg_write(dev_id, phy_id,
 				QCA808X_PHY_INTR_MASK, 0);
 	}
+
+	/*set interrupt wol active_high for gpio int rising edge*/
+	phy_data = qca808x_phy_mmd_read(dev_id, phy_id, QCA808X_PHY_MMD7_NUM,
+			QCA808X_PHY_MMD7_INTN);
+
+	phy_data &= ~QCA808X_PHY_MMD7_INTN_WOL_POLARITY_MASK;
+	phy_data |= QCA808X_PHY_MMD7_INTN_WOL_POLARITY_HIGH;
+
+	err = qca808x_phy_mmd_write(dev_id, phy_id, QCA808X_PHY_MMD7_NUM,
+			QCA808X_PHY_MMD7_INTN, phy_data);
 
 	return err;
 }
@@ -421,6 +439,7 @@ static int qca808x_read_status(struct phy_device *phydev)
 	a_uint32_t dev_id = 0, phy_id = 0;
 	qca808x_priv *priv = phydev->priv;
 	const struct qca808x_phy_info *pdata = priv->phy_info;
+	a_uint16_t phy_data;
 
 	if (!pdata) {
 		return SW_FAIL;
@@ -454,6 +473,10 @@ static int qca808x_read_status(struct phy_device *phydev)
 
 	if (phy_status.duplex == FAL_FULL_DUPLEX) {
 		phydev->duplex = DUPLEX_FULL;
+
+		phy_data = qca808x_phy_reg_read(dev_id, phy_id, QCA808X_LINK_PARTNER_ABILITY);
+		phydev->pause = phy_data & LPA_PAUSE_CAP ? 1 : 0;
+		phydev->asym_pause = phy_data & LPA_PAUSE_ASYM ? 1 : 0;
 	} else {
 		phydev->duplex = DUPLEX_HALF;
 	}
@@ -675,3 +698,11 @@ void qca808x_phydev_deinit(a_uint32_t dev_id, a_uint32_t port_id)
 		kfree(pdata);
 	}
 }
+
+#if (LINUX_VERSION_CODE > KERNEL_VERSION(5, 0, 0))
+static struct mdio_device_id __maybe_unused qca808x_tbl[] = {
+    { PHY_ID_MATCH_MODEL(QCA8081_PHY_V1_1) },
+    { }
+};
+MODULE_DEVICE_TABLE(mdio, qca808x_tbl);
+#endif
