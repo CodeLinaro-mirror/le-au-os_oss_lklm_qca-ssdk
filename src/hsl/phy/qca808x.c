@@ -471,6 +471,46 @@ static int qca808x_read_status(struct phy_device *phydev)
 		phydev->duplex = DUPLEX_HALF;
 	}
 
+	linkmode_zero(phydev->lp_advertising);
+
+	phy_data = qca808x_phy_reg_read(dev_id, phy_id, QCA808X_PHY_STATUS);
+	if (!(phy_data & QCA808X_STATUS_AUTO_NEG_DONE)) {
+		return 0;
+	}
+
+	phy_data = qca808x_phy_reg_read(dev_id, phy_id, QCA808X_LINK_PARTNER_ABILITY);
+
+	linkmode_mod_bit(ETHTOOL_LINK_MODE_10baseT_Half_BIT,
+			phydev->lp_advertising, phy_data & QCA808X_LINK_10BASETX_HALF_DUPLEX);
+	linkmode_mod_bit(ETHTOOL_LINK_MODE_10baseT_Full_BIT,
+			phydev->lp_advertising, phy_data & QCA808X_LINK_10BASETX_FULL_DUPLEX);
+	linkmode_mod_bit(ETHTOOL_LINK_MODE_100baseT_Half_BIT,
+			phydev->lp_advertising, phy_data & QCA808X_LINK_100BASETX_HALF_DUPLEX);
+	linkmode_mod_bit(ETHTOOL_LINK_MODE_100baseT_Full_BIT,
+			phydev->lp_advertising, phy_data & QCA808X_LINK_100BASETX_FULL_DUPLEX);
+	linkmode_mod_bit(ETHTOOL_LINK_MODE_Pause_BIT,
+			phydev->lp_advertising, phy_data & QCA808X_LINK_PAUSE);
+	linkmode_mod_bit(ETHTOOL_LINK_MODE_Asym_Pause_BIT,
+			phydev->lp_advertising, phy_data & QCA808X_LINK_ASYPAUSE);
+
+	phy_data = qca808x_phy_reg_read(dev_id, phy_id, QCA808X_AUTONEG_EXPANSION);
+	linkmode_mod_bit(ETHTOOL_LINK_MODE_Autoneg_BIT, phydev->lp_advertising,
+			phy_data & QCA808X_LINK_PARTNER_AUTONEG_ABLE);
+	if (!(phy_data & QCA808X_LINK_PARTNER_PAGE_RECEIVED)) {
+		phy_data = qca808x_phy_reg_read(dev_id, phy_id, QCA808X_1000BASET_STATUS);
+		linkmode_mod_bit(ETHTOOL_LINK_MODE_1000baseT_Half_BIT,
+			phydev->lp_advertising, phy_data & QCA808X_LINK_1000BASETX_HALF_DUPLEX);
+		linkmode_mod_bit(ETHTOOL_LINK_MODE_1000baseT_Full_BIT,
+			phydev->lp_advertising, phy_data & QCA808X_LINK_1000BASETX_FULL_DUPLEX);
+	}
+
+	phy_data = qca808x_phy_mmd_read(dev_id, phy_id, QCA808X_PHY_MMD7_NUM,
+					QCA808X_PHY_MMD7_LP_AN_ABILITY);
+	linkmode_mod_bit(ETHTOOL_LINK_MODE_2500baseT_Full_BIT,
+			phydev->lp_advertising, phy_data & QCA808X_PHY_MMD7_LP_AN_2500_ABILITY);
+	linkmode_mod_bit(ETHTOOL_LINK_MODE_5000baseT_Full_BIT,
+			phydev->lp_advertising, phy_data & QCA808X_PHY_MMD7_LP_AN_5000_ABILITY);
+
 	return 0;
 }
 
