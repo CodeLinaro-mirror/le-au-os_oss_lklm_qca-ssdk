@@ -698,3 +698,11 @@ void qca808x_phydev_deinit(a_uint32_t dev_id, a_uint32_t port_id)
 		kfree(pdata);
 	}
 }
+
+#if (LINUX_VERSION_CODE > KERNEL_VERSION(5, 0, 0))
+static struct mdio_device_id __maybe_unused qca808x_tbl[] = {
+    { PHY_ID_MATCH_MODEL(QCA8081_PHY_V1_1) },
+    { }
+};
+MODULE_DEVICE_TABLE(mdio, qca808x_tbl);
+#endif
