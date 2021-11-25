@@ -23,7 +23,7 @@
 #include <linux/etherdevice.h>
 
 #define PHY_INVALID_DATA            0xffff
-#define QCA808X_INTR_INIT           0xec01
+#define QCA808X_INTR_INIT           0xcc01
 
 #define QCA808X_PHY_LINK_UP         1
 #define QCA808X_PHY_LINK_DOWN       0
