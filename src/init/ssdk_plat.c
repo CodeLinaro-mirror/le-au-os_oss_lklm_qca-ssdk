@@ -580,11 +580,6 @@ static int miibus_mdm_get_by_busid(const char *mdio_bus_name, int mdio_bus_id, i
 		return 1;
 	}
 
-	if (!try_module_get(miibus->owner)) {
-		printk("cannot get mii bus module reference\n");
-		return 1;
-	}
-
 	printk("mdio read phy:%d reg:1=0x%04x\n", mdio_phy_id, mdiobus_read(miibus, mdio_phy_id, 1));
 	return 0;
 }
@@ -1331,8 +1326,10 @@ ssdk_plat_exit(a_uint32_t dev_id)
 	}
 
 #ifdef BOARD_MDM_LE
+#if (LINUX_VERSION_CODE <= KERNEL_VERSION(5, 0, 0))
 	if(miibus)
 		module_put(miibus->owner);
+#endif
 #endif
 }
 
