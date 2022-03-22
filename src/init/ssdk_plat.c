@@ -248,6 +248,9 @@ qca_ar8327_phy_read(a_uint32_t dev_id, a_uint32_t phy_addr,
 	if (!bus)
 		bus = qca_phy_priv_global[dev_id]->miibus;
 
+	if (!bus)
+		return SW_NOT_SUPPORTED;
+
 	if (A_TRUE != phy_addr_validation_check (phy_addr))
 	{
 		return SW_BAD_PARAM;
@@ -265,6 +268,9 @@ qca_ar8327_phy_write(a_uint32_t dev_id, a_uint32_t phy_addr,
 
 	if (!bus)
 		bus = qca_phy_priv_global[dev_id]->miibus;
+
+	if (!bus)
+		return SW_NOT_SUPPORTED;
 
 	if (A_TRUE != phy_addr_validation_check (phy_addr))
 	{
@@ -574,15 +580,24 @@ static int miibus_mdm_get_by_busid(const char *mdio_bus_name, int mdio_bus_id, i
 		return 1;
 	}
 
-	if (!try_module_get(miibus->owner)) {
-		printk("cannot get mii bus module reference\n");
-		return 1;
-	}
-
 	printk("mdio read phy:%d reg:1=0x%04x\n", mdio_phy_id, mdiobus_read(miibus, mdio_phy_id, 1));
 	return 0;
 }
 #endif
+
+void ssdk_miibus_set(int phy_addr, struct mii_bus *phy_mii)
+{
+	if(!miibus && phy_mii)
+		miibus = phy_mii;
+
+	return;
+}
+
+void ssdk_miibus_unset(int phy_addr)
+{
+	miibus = NULL;
+	return;
+}
 
 static int miibus_get(a_uint32_t dev_id)
 {
@@ -1311,8 +1326,10 @@ ssdk_plat_exit(a_uint32_t dev_id)
 	}
 
 #ifdef BOARD_MDM_LE
+#if (LINUX_VERSION_CODE <= KERNEL_VERSION(5, 0, 0))
 	if(miibus)
 		module_put(miibus->owner);
+#endif
 #endif
 }
 
