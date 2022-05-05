@@ -237,6 +237,10 @@ static int qca808x_config_init(struct phy_device *phydev)
 
 	ret |= qca808x_phy_config_init(phydev);
 
+#ifdef NETIF_F_HW_MACSEC
+	if(phydev->attached_dev)
+		phydev->attached_dev->features |= NETIF_F_HW_MACSEC;
+#endif
 	return ret;
 }
 
