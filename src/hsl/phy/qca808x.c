@@ -577,6 +577,9 @@ static void qca808x_link_change_notify(struct phy_device *phydev)
 }
 #endif
 
+void ssdk_miibus_set(int phy_addr, struct mii_bus *phy_mii);
+void ssdk_miibus_unset(int phy_addr);
+
 static int qca808x_phy_probe(struct phy_device *phydev)
 {
 	qca808x_priv *priv;
@@ -588,6 +591,8 @@ static int qca808x_phy_probe(struct phy_device *phydev)
 	if (!priv) {
 		return -ENOMEM;
 	}
+
+	ssdk_miibus_set(phydev->mdio.addr, phydev->mdio.bus);
 
 	priv->phydev = phydev;
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 9, 0))
@@ -619,6 +624,9 @@ static void qca808x_phy_remove(struct phy_device *phydev)
 #if defined(IN_LINUX_STD_PTP)
 	qca808x_ptp_deinit(priv);
 #endif
+
+	ssdk_miibus_unset(phydev->mdio.addr);
+
 	kfree(priv);
 }
 
